@@ -1,0 +1,27 @@
+order,theme,labels_all,note
+1,Digital Auth Review,roi-intake-logging|roi-digital-auth-review,combo: DAR wins over plain intake
+2,Delivery & Transmission,roi-fulfillment-qc|roi-packaging-delivery,combo
+3,"Roles, Access, Config & Site Setup",roi-fulfillment-qc|roi-site-setup,combo
+4,Workflow & Status Transition,roi-fulfillment-qc|roi-workflow-status,combo
+5,Search & Site Selection,roi-fulfillment-qc|roi-search,combo
+6,Intake & Logging,roi-fulfillment-qc|roi-intake-logging,combo
+7,Digital Auth Review,roi-digital-auth-review,
+8,Digital Auth Review,roi-release,esMD/CMS release tasks - not defects; consider excluding
+9,Delivery & Transmission,roi-packaging-delivery,
+10,Work Queue & Concurrency,roi-concurrency-locking,
+11,Work Queue & Concurrency,roi-work-queue,
+12,Search & Site Selection,roi-search,
+13,Search & Site Selection,roi-site-selection,
+14,"Roles, Access, Config & Site Setup",roi-site-setup,
+15,"Roles, Access, Config & Site Setup",roi-requster-setup,probable typo of roi-requester-setup / roi-site-setup
+16,"Roles, Access, Config & Site Setup",roi-access-config,
+17,Workflow & Status Transition,roi-correspondence,
+18,Workflow & Status Transition,roi-workflow-status,
+19,Workflow & Status Transition,roi-duplicate-checker,
+20,Workflow & Status Transition,roi-redaction,
+21,Performance & Reliability,roi-platform,
+22,Intake & Logging,roi-intake-logging,
+23,Intake & Logging,stork,
+24,Intake & Logging,email-intake,
+25,Workflow & Status Transition,roi-fulfillment-qc,fallback: QC-only tickets go to Workflow (combos above win)
+26,Performance & Reliability,roi-reporting,oMAP / reporting discrepancies

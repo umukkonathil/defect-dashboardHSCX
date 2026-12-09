@@ -50,6 +50,38 @@ ENHANCEMENT_LABEL = 'enhancement'
 enh_rows = []
 spans = []   # (created, resolved, status) per defect, used to rebuild the backlog trend
 
+# Label -> theme rules (theme_map.csv: order, theme, labels_all, note). A rule matches when ALL of its
+# '|'-separated labels are on the ticket; the lowest 'order' that matches wins (combos before singles).
+
+# Labels are free text, so matching is forgiving: case, '_' vs '-', a leading 'roi-' and small typos
+# (e.g. roi-intake-logging / intake-logging / Roi_Intake_Logging / roi-intak-logging) all count as the same label.
+import re, difflib
+def norm_label(l):
+    l = re.sub(r'[^a-z0-9]+', '-', l.strip().lower()).strip('-')
+    return l[4:] if l.startswith('roi-') else l
+def labels_match(rule_label, ticket_label):
+    if rule_label == ticket_label:
+        return True
+    return len(rule_label) >= 6 and difflib.SequenceMatcher(None, rule_label, ticket_label).ratio() >= 0.9
+
+UNMAPPED_THEME = 'Unmapped (needs theme label)'
+theme_rules = []
+theme_map_path = os.path.join(folder, 'theme_map.csv')
+if os.path.exists(theme_map_path):
+    with open(theme_map_path, encoding='utf-8-sig') as f:
+        for r in csv.DictReader(f):
+            need = [norm_label(l) for l in r['labels_all'].split('|') if l.strip()]
+            if need:
+                theme_rules.append((int(r['order']), r['theme'].strip(), need, [l.strip() for l in r['labels_all'].split('|') if l.strip()]))
+    theme_rules.sort(key=lambda t: t[0])
+
+def label_theme_of(labels):
+    have = [norm_label(l) for l in labels]
+    for _, theme, need, _orig in theme_rules:
+        if all(any(labels_match(n, h) for h in have) for n in need):
+            return theme
+    return UNMAPPED_THEME
+
 with open(csv_path, encoding='utf-8-sig') as f:
     reader = csv.DictReader(f)
     for row in reader:
@@ -76,6 +108,9 @@ with open(csv_path, encoding='utf-8-sig') as f:
             'resolved_ts':    dt_resolved.isoformat() if dt_resolved else '',
             # Issue Theme dropdown (empty until JIRA_THEME_FIELD is set for fetch_jira.py)
             'theme':          row.get('Theme','').strip(),
+            # Theme derived from Jira labels via theme_map.csv
+            'labels':         ', '.join(labels),
+            'label_theme':    label_theme_of(labels),
         }
         if ENHANCEMENT_LABEL in (l.lower() for l in labels):
             enh_rows.append(rec)
@@ -227,6 +262,20 @@ NEW_CSS = """
     .enh-big{font-size:2.6rem;font-weight:800;color:#8b5cf6;line-height:1;}
     .enh-big small{font-size:.85rem;font-weight:400;color:#64748b;margin-left:6px;}
     .enh-note{font-size:.8rem;color:#64748b;margin-top:10px;}
+    .lblcell{font-size:.74rem;color:#475569;max-width:200px;}
+    .trow{display:grid;grid-template-columns:minmax(260px,42%) 1fr;gap:18px;align-items:center;padding:10px 0;border-top:1px solid #e6e9ee;}
+    .trow .theme{font-weight:600;margin-bottom:4px;cursor:pointer;}
+    .trow .theme:hover{color:#0052cc;text-decoration:underline;}
+    .chips{display:flex;flex-wrap:wrap;gap:4px;}
+    .chip{background:#eef2f8;color:#34506f;border-radius:10px;padding:1px 8px;font-size:11.5px;font-family:Consolas,monospace;}
+    .chip.warn{background:#fff3cd;color:#7a5b00;font-family:inherit;}
+    .tbar,.bar{display:flex;align-items:center;height:30px;}
+    .bar .seg{height:30px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:12px;min-width:20px;cursor:pointer;}
+    .bar .seg:first-child{border-radius:5px 0 0 5px;}
+    .bar .tot{margin-left:10px;font-weight:700;}
+    .tlegend{display:flex;gap:16px;margin:0 0 10px;color:#3a4552;font-size:.8rem;}
+    .tlegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;}
+    @media (max-width:820px){.trow{grid-template-columns:1fr;}}
     @media (max-width:820px){.enh-grid{grid-template-columns:1fr;}}
 """
 CHARTS_JS = r"""
@@ -322,6 +371,32 @@ document.querySelectorAll('.tog button[data-chart]').forEach(b => b.addEventList
   redraw[k]();
 }));
 drawStatus(); drawType(); drawPriority();
+
+// ══ Open defects by theme (theme = Jira labels mapped through theme_map.csv) ═══════
+const THEME_PRI = [['Critical','#0f1b33','#fff'],['High','#1F3864','#fff'],['Medium','#4F81C7','#fff'],['Low','#B7CCEA','#1F3864']];
+function drawTheme(){
+  const byTheme = {};
+  THEME_RULES.forEach(([t, need]) => { (byTheme[t] = byTheme[t] || []).push(need); });
+  const counts = countBy(OPEN_ROWS, r => r.label_theme);
+  const themes = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  const max = Math.max(1, ...themes.map(t => counts[t]));
+  document.getElementById('themeSub').textContent = OPEN_ROWS.length + ' open issues - bucketed by their Jira labels via theme_map.csv. Click a theme or a bar segment to list the tickets.';
+  document.getElementById('themeLegend').innerHTML = THEME_PRI.map(([p, c]) => `<span><i style="background:${c}"></i>${p}</span>`).join('');
+  document.getElementById('themeRows').innerHTML = themes.map((t, i) => {
+    const rows = OPEN_ROWS.filter(r => r.label_theme === t);
+    const chips = (byTheme[t] || []).map(n => '<span class="chip">' + n.map(esc).join(' + ') + '</span>').join('')
+      || '<span class="chip warn">add a theme label in Jira</span>';
+    const segs = THEME_PRI.map(([p, c, fg]) => { const n = rows.filter(r => r.priority === p).length;
+      return n ? `<div class="seg" data-t="${i}" data-p="${p}" title="${p}: ${n}" style="width:${n / max * 100}%;background:${c};color:${fg}">${n}</div>` : ''; }).join('');
+    return `<div class="trow"><div class="left"><div class="theme" data-t="${i}">${esc(t)}</div><div class="chips">${chips}</div></div><div class="bar">${segs}<span class="tot">${rows.length}</span></div></div>`;
+  }).join('');
+  const box = document.getElementById('themeRows');
+  box.querySelectorAll('.theme').forEach(el => el.addEventListener('click', () => {
+    const t = themes[+el.dataset.t]; showRows(t, OPEN_ROWS.filter(r => r.label_theme === t)); }));
+  box.querySelectorAll('.seg').forEach(el => el.addEventListener('click', () => {
+    const t = themes[+el.dataset.t], p = el.dataset.p; showRows(t + ' · ' + p, OPEN_ROWS.filter(r => r.label_theme === t && r.priority === p)); }));
+}
+drawTheme();
 
 // ══ KPI cards with an Open / All switch (default Open) ═════════════════════════
 // Clicking the number or title lists the tickets behind it; the switch only changes the number.
@@ -527,6 +602,15 @@ html = f"""<!DOCTYPE html>
 </div>
 
 <div class="grid" style="grid-template-columns:1fr">
+  <div class="card">
+    <div class="card-head"><h2>Open defects by theme</h2></div>
+    <p class="sub" id="themeSub"></p>
+    <div class="tlegend" id="themeLegend"></div>
+    <div id="themeRows"></div>
+  </div>
+</div>
+
+<div class="grid" style="grid-template-columns:1fr">
   <div class="card tall">
     <h2>Open defect backlog over time <small style="color:#94a3b8;font-size:.75rem">(weekly, last 12 months)</small></h2>
     <p class="sub">Open and active defects at the end of each week. A falling line means the team is closing the gap.</p>
@@ -610,6 +694,8 @@ html = f"""<!DOCTYPE html>
 <script>
 const DATA = {data_json};
 const OPEN_ST   = {json.dumps(open_statuses)};
+const THEME_RULES = {json.dumps([[t, o] for _, t, _n, o in theme_rules])};
+const UNMAPPED_THEME = {json.dumps(UNMAPPED_THEME)};
 const CLOSED_ST = {json.dumps(closed_statuses)};
 const JIRA_BASE = {json.dumps(JIRA_BASE)};
 const keyLink = k => `<a href="${{JIRA_BASE}}/browse/${{k}}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${{k}}</a>`;
@@ -630,7 +716,7 @@ function show(title, field, vals){{
 }}
 let sortKey = null, sortDir = 1;
 const PRI_RANK = {{'Critical':0,'High':1,'Medium':2,'Low':3}};
-const COLS = [['key','Key'],['summary','Summary'],['status','Status'],['priority','Priority'],['type','Type'],['reporter','Reporter'],['assignee','Assignee'],['created','Created'],['resolved','Resolved']];
+const COLS = [['key','Key'],['summary','Summary'],['status','Status'],['priority','Priority'],['type','Type'],['reporter','Reporter'],['assignee','Assignee'],['labels','Labels'],['created','Created'],['resolved','Resolved']];
 function sortVal(r,k){{
   if(k==='created'||k==='resolved') return r[k+'_ts'] ? Date.parse(r[k+'_ts']) : '';
   if(k==='priority') return r.priority in PRI_RANK ? PRI_RANK[r.priority] : 99;
@@ -655,12 +741,12 @@ function sortBy(k){{
 }}
 function render(){{
   const q = document.getElementById('msearch').value.toLowerCase();
-  const rows = q ? cur.filter(r=>[r.key,r.summary,r.reporter,r.assignee,r.priority,r.status,r.type].join(' ').toLowerCase().includes(q)) : cur;
+  const rows = q ? cur.filter(r=>[r.key,r.summary,r.reporter,r.assignee,r.priority,r.status,r.type,r.labels].join(' ').toLowerCase().includes(q)) : cur;
   document.getElementById('mcount').textContent = rows.length + ' issue' + (rows.length!==1?'s':'');
   if(!rows.length){{ document.getElementById('mtable').innerHTML='<p style="color:#94a3b8;text-align:center;padding:32px">No matching issues.</p>'; return; }}
   const sorted = sortKey ? rows.slice().sort(cmpRows) : rows;
   let h='<table class="it"><thead><tr>'+COLS.map(([k,l])=>`<th class="sortable${{k===sortKey?' sorted':''}}" onclick="sortBy('${{k}}')">${{l}}<span class="arr">${{k===sortKey?(sortDir===1?'&#9650;':'&#9660;'):'&#8645;'}}</span></th>`).join('')+'</tr></thead><tbody>';
-  sorted.forEach(r=>{{ h+=`<tr><td class="ikey">${{keyLink(r.key)}}</td><td class="isum">${{r.summary}}</td><td><span class="pill ${{sCls(r.status)}}">${{r.status}}</span></td><td><span class="pill ${{pCls(r.priority)}}">${{r.priority}}</span></td><td>${{r.type}}</td><td>${{r.reporter}}</td><td>${{r.assignee||'&mdash;'}}</td><td style="white-space:nowrap">${{r.created}}</td><td style="white-space:nowrap">${{r.resolved||'&mdash;'}}</td></tr>`; }});
+  sorted.forEach(r=>{{ h+=`<tr><td class="ikey">${{keyLink(r.key)}}</td><td class="isum">${{r.summary}}</td><td><span class="pill ${{sCls(r.status)}}">${{r.status}}</span></td><td><span class="pill ${{pCls(r.priority)}}">${{r.priority}}</span></td><td>${{r.type}}</td><td>${{r.reporter}}</td><td>${{r.assignee||'&mdash;'}}</td><td class="lblcell">${{r.labels||'&mdash;'}}</td><td style="white-space:nowrap">${{r.created}}</td><td style="white-space:nowrap">${{r.resolved||'&mdash;'}}</td></tr>`; }});
   h+='</tbody></table>';
   document.getElementById('mtable').innerHTML = h;
 }}

@@ -13,3 +13,6 @@
 !.github/
 !.github/workflows/
 !.github/workflows/refresh-dashboard.yml
+
+# Label -> theme rules used by gen_report.py
+!theme_map.csv
