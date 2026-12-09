@@ -18,10 +18,11 @@ order,theme,labels_all,note
 17,Workflow & Status Transition,roi-correspondence,
 18,Workflow & Status Transition,roi-workflow-status,
 19,Workflow & Status Transition,roi-duplicate-checker,
-20,Workflow & Status Transition,roi-redaction,
+20,Document Viewer,roi-redaction,left-side document viewer panel
 21,Performance & Reliability,roi-platform,
 22,Intake & Logging,roi-intake-logging,
 23,Intake & Logging,stork,
 24,Intake & Logging,email-intake,
 25,Workflow & Status Transition,roi-fulfillment-qc,fallback: QC-only tickets go to Workflow (combos above win)
 26,Performance & Reliability,roi-reporting,oMAP / reporting discrepancies
+27,Document Viewer,DocumentViewer,left-side document viewer panel (also matches document-viewer)
