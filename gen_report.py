@@ -270,9 +270,13 @@ NEW_CSS = """
     .chip{background:#eef2f8;color:#34506f;border-radius:10px;padding:1px 8px;font-size:11.5px;font-family:Consolas,monospace;}
     .chip.warn{background:#fff3cd;color:#7a5b00;font-family:inherit;}
     .tbar,.bar{display:flex;align-items:center;height:30px;}
-    .bar .seg{height:30px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:12px;min-width:20px;cursor:pointer;}
-    .bar .seg:first-child{border-radius:5px 0 0 5px;}
-    .bar .tot{margin-left:10px;font-weight:700;}
+    .bar .seg{height:30px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;box-sizing:border-box;font-weight:600;font-size:13px;min-width:30px;cursor:pointer;background:#4F81C7;color:#fff;border-radius:0 4px 4px 0;}
+    .bar .seg:hover{background:#3b6bb0;}
+    .bar .tot{margin-left:8px;font-weight:700;white-space:nowrap;}
+    .bar.grid{position:relative;width:100%;background-image:linear-gradient(to right,#e2e8f0 1px,transparent 1px);background-size:calc(100% / var(--k)) 100%;border-right:1px solid #e2e8f0;}
+    .taxis{display:grid;grid-template-columns:minmax(260px,42%) 1fr;gap:18px;font-size:.72rem;color:#64748b;}
+    .taxis .ticks{display:flex;justify-content:space-between;}
+    @media (max-width:820px){.taxis{display:none;}}
     .tlegend{display:flex;gap:16px;margin:0 0 10px;color:#3a4552;font-size:.8rem;}
     .tlegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;}
     @media (max-width:820px){.trow{grid-template-columns:1fr;}}
@@ -373,28 +377,27 @@ document.querySelectorAll('.tog button[data-chart]').forEach(b => b.addEventList
 drawStatus(); drawType(); drawPriority();
 
 // ══ Open defects by theme (theme = Jira labels mapped through theme_map.csv) ═══════
-const THEME_PRI = [['Critical','#0f1b33','#fff'],['High','#1F3864','#fff'],['Medium','#4F81C7','#fff'],['Low','#B7CCEA','#1F3864']];
 function drawTheme(){
   const byTheme = {};
   THEME_RULES.forEach(([t, need]) => { (byTheme[t] = byTheme[t] || []).push(need); });
   const counts = countBy(OPEN_ROWS, r => r.label_theme);
   const themes = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-  const max = Math.max(1, ...themes.map(t => counts[t]));
-  document.getElementById('themeSub').textContent = OPEN_ROWS.length + ' open issues - bucketed by their Jira labels via theme_map.csv. Click a theme or a bar segment to list the tickets.';
-  document.getElementById('themeLegend').innerHTML = THEME_PRI.map(([p, c]) => `<span><i style="background:${c}"></i>${p}</span>`).join('');
+  const all = Math.max(1, OPEN_ROWS.length);
+  const maxPct = Math.max(...themes.map(t => counts[t])) / all * 100;
+  const axis = Math.max(5, Math.ceil(maxPct / 5) * 5);   // axis runs 0..axis % in steps of 5%
+  document.getElementById('themeSub').textContent = OPEN_ROWS.length + ' open issues - bucketed by their Jira labels via theme_map.csv. Bar length and % = share of all open defects; the number inside the bar is the ticket count. Click a theme or a bar to list the tickets.';
   document.getElementById('themeRows').innerHTML = themes.map((t, i) => {
-    const rows = OPEN_ROWS.filter(r => r.label_theme === t);
-    const chips = (byTheme[t] || []).map(n => '<span class="chip">' + n.map(esc).join(' + ') + '</span>').join('')
+    const n = counts[t], pct = Math.round(n / all * 100);
+    const chips = (byTheme[t] || []).map(c => '<span class="chip">' + c.map(esc).join(' + ') + '</span>').join('')
       || '<span class="chip warn">add a theme label in Jira</span>';
-    const segs = THEME_PRI.map(([p, c, fg]) => { const n = rows.filter(r => r.priority === p).length;
-      return n ? `<div class="seg" data-t="${i}" data-p="${p}" title="${p}: ${n}" style="width:${n / max * 100}%;background:${c};color:${fg}">${n}</div>` : ''; }).join('');
-    return `<div class="trow"><div class="left"><div class="theme" data-t="${i}">${esc(t)}</div><div class="chips">${chips}</div></div><div class="bar">${segs}<span class="tot">${rows.length}</span></div></div>`;
+    return `<div class="trow"><div class="left"><div class="theme" data-t="${i}">${esc(t)}</div><div class="chips">${chips}</div></div>` +
+      `<div class="bar grid" style="--k:${axis / 5}"><div class="seg" data-t="${i}" title="${esc(t)}: ${n} of ${OPEN_ROWS.length} open (${pct}%)" style="width:${n / all * 100 / axis * 100}%">${n}</div><span class="tot">${pct}%</span></div></div>`;
   }).join('');
+  let ticks = ''; for(let v = 0; v <= axis; v += 5) ticks += `<span>${v}%</span>`;
+  document.getElementById('themeRows').insertAdjacentHTML('beforeend', `<div class="taxis"><div></div><div class="ticks">${ticks}</div></div>`);
   const box = document.getElementById('themeRows');
-  box.querySelectorAll('.theme').forEach(el => el.addEventListener('click', () => {
-    const t = themes[+el.dataset.t]; showRows(t, OPEN_ROWS.filter(r => r.label_theme === t)); }));
-  box.querySelectorAll('.seg').forEach(el => el.addEventListener('click', () => {
-    const t = themes[+el.dataset.t], p = el.dataset.p; showRows(t + ' · ' + p, OPEN_ROWS.filter(r => r.label_theme === t && r.priority === p)); }));
+  const open = el => { const t = themes[+el.dataset.t]; showRows(t, OPEN_ROWS.filter(r => r.label_theme === t)); };
+  box.querySelectorAll('.theme, .seg').forEach(el => el.addEventListener('click', () => open(el)));
 }
 drawTheme();
 
@@ -605,7 +608,6 @@ html = f"""<!DOCTYPE html>
   <div class="card">
     <div class="card-head"><h2>Open defects by theme</h2></div>
     <p class="sub" id="themeSub"></p>
-    <div class="tlegend" id="themeLegend"></div>
     <div id="themeRows"></div>
   </div>
 </div>
@@ -775,7 +777,7 @@ new Chart('cMonthly',{{
   data:{{
     labels:MONTH_DISPS,
     datasets:[
-      {{label:'Created',  data:{json.dumps(monthly_created)},  backgroundColor:'#156082', borderRadius:4}},
+      {{label:'Created',  data:{json.dumps(monthly_created)},  backgroundColor:'#1F3864', borderRadius:4}},
       {{label:'Resolved',data:{json.dumps(monthly_resolved)}, backgroundColor:'#E97132', borderRadius:4}}
     ]
   }},
