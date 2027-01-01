@@ -109,7 +109,7 @@
 <header>
   <div>
     <h1>Jira Defect Dashboard <span style="font-weight:400;font-size:.95rem;opacity:.85;">&ndash; HEAL, ROIO &amp; ROIN issues reported by the HealthSource Product Support team</span></h1>
-    <p>Generated on 31 December 2026 &nbsp;|&nbsp; Source: Jira_latest.csv</p>
+    <p>Generated on 01 January 2027 &nbsp;|&nbsp; Source: Jira_latest.csv</p>
   </div>
   <div class="badge">290 Issues</div>
 </header>
@@ -519,15 +519,15 @@ new Chart('cTrend', {type:'line',
 
 new Chart('cRep',{type:'bar',data:{labels:["Usha Mukkonathil", "Jamie Hegnet", "Ryan Tappa", "Shamra Gremaux", "Nichole McPherson", "Schawntae Birk-Earley", "Michael Nemitz", "Bianca Williams", "Aaron Zhao", "Sam Chamlagai"],datasets:[{label:'Issues',data:[84, 43, 38, 38, 30, 27, 17, 9, 2, 2],backgroundColor:["#0052cc", "#0ea5e9", "#6366f1", "#f97316", "#a855f7", "#22c55e", "#ec4899", "#14b8a6", "#f59e0b", "#ef4444"],borderRadius:6}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true},y:{ticks:{font:{size:13}}}},onClick(_,items){if(!items.length)return;const n=this.data.labels[items[0].index];show('Reporter: '+n,'reporter',[n]);},onHover(_,__,chart){chart.canvas.style.cursor='pointer';}}});
 
-const MONTH_KEYS  = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"];
-const MONTH_DISPS = ["Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026", "May 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026", "Nov 2026", "Dec 2026"];
+const MONTH_KEYS  = ["2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01"];
+const MONTH_DISPS = ["Feb 2026", "Mar 2026", "Apr 2026", "May 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026", "Nov 2026", "Dec 2026", "Jan 2027"];
 new Chart('cMonthly',{
   type:'bar',
   data:{
     labels:MONTH_DISPS,
     datasets:[
-      {label:'Created',  data:[21, 8, 11, 18, 15, 8, 16, 6, 19, 24, 5, 10],  backgroundColor:'#1F3864', borderRadius:4},
-      {label:'Resolved',data:[8, 12, 7, 11, 9, 7, 21, 14, 19, 21, 22, 9], backgroundColor:'#E97132', borderRadius:4}
+      {label:'Created',  data:[8, 11, 18, 15, 8, 16, 6, 19, 24, 5, 10, 0],  backgroundColor:'#1F3864', borderRadius:4},
+      {label:'Resolved',data:[12, 7, 11, 9, 7, 21, 14, 19, 21, 22, 9, 0], backgroundColor:'#E97132', borderRadius:4}
     ]
   },
   options:{
@@ -594,7 +594,7 @@ const TOP10_RESOLVED = [{"key": "HEAL-7740", "summary": "Duplicate Enhancement \
 })();
 
 // ── Aging Analysis ──
-const AGE_DATA = [1, 7, 4, 70];
+const AGE_DATA = [1, 6, 5, 70];
 const AGE_LABELS = ["<7d", "7\u201330d", "30\u201390d", ">90d"];
 const AGE_COLORS = ["#22c55e", "#f59e0b", "#f97316", "#ef4444"];
 const TODAY = new Date(); TODAY.setHours(0,0,0,0);
